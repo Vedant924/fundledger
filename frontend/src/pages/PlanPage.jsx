@@ -11,6 +11,7 @@ import {
 import { ModeBadge, StatusBadge } from '../components/StatusBadge';
 import Notice from '../components/Notice';
 import BudgetBar from '../components/BudgetBar';
+import PlanInspector from '../components/PlanInspector';
 
 function makeEditableExpense(exp) {
   return {
@@ -51,6 +52,7 @@ export default function PlanPage({ role }) {
   const [error, setError] = useState('');
   const [aiError, setAiError] = useState('');
   const [success, setSuccess] = useState('');
+  const [showInspector, setShowInspector] = useState(true);
 
   const requestedPlanId = searchParams.get('plan');
 
@@ -317,6 +319,28 @@ export default function PlanPage({ role }) {
     }
   }
 
+  async function handleApplySimulatedRevision(targetPaise) {
+    if (!activePlan) return;
+    setBusyAction('sim-revise');
+    setError('');
+    setSuccess('');
+    try {
+      const rev = await api.revisePlan(activePlan.id, {
+        budget_paise: targetPaise,
+        reason: 'Simulated cut applied from Inspector',
+      });
+      setSearchParams({ plan: String(rev.plan.id) });
+      await loadEventAndPlan(rev.plan.id);
+      setSuccess(
+        `Created draft v${rev.plan.version_number} at ${formatINR(targetPaise)} saving ${formatINR(rev.savings_paise)}. Original v${activePlan.version_number} preserved.`
+      );
+    } catch (err) {
+      setError(err.message || 'Could not apply simulated revision.');
+    } finally {
+      setBusyAction('');
+    }
+  }
+
   function updateExpense(index, patch) {
     setExpenses((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row))
@@ -378,6 +402,13 @@ export default function PlanPage({ role }) {
           )}
           {activePlan && (
             <>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowInspector((prev) => !prev)}
+              >
+                {showInspector ? 'Hide inspector' : 'Show inspector'}
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -535,7 +566,8 @@ export default function PlanPage({ role }) {
           </div>
         </div>
       ) : (
-        <>
+        <div className={`cockpit-grid${showInspector ? '' : ' inspector-closed'}`}>
+          <div>
           <div className="ledger-strip">
             <div className="ledger-cell">
               <div className="ledger-label">Version budget limit</div>
@@ -1010,7 +1042,17 @@ export default function PlanPage({ role }) {
               </div>
             </div>
           )}
-        </>
+          </div>
+          {showInspector && (
+            <PlanInspector
+              event={event}
+              plan={activePlan}
+              onSelectVersion={(planId) => setSearchParams({ plan: String(planId) })}
+              onApplySimulatedRevision={handleApplySimulatedRevision}
+              busyApplying={busyAction === 'sim-revise'}
+            />
+          )}
+        </div>
       )}
     </div>
   );

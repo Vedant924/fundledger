@@ -11,12 +11,17 @@ import ApprovedPage from './pages/ApprovedPage';
 import ComparePage from './pages/ComparePage';
 
 const ROLE_KEY = 'campusops_demo_role';
+const THEME_KEY = 'campusops_theme';
 
 export default function App() {
   const location = useLocation();
   const [role, setRole] = useState(() => {
     const saved = window.localStorage.getItem(ROLE_KEY);
     return saved === 'faculty' ? 'faculty' : 'organizer';
+  });
+  const [theme, setTheme] = useState(() => {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    return saved === 'studio' ? 'studio' : 'cinema';
   });
   const [pendingCount, setPendingCount] = useState(0);
 
@@ -35,11 +40,26 @@ export default function App() {
   }, [role]);
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem(THEME_KEY, theme);
+  }, [theme]);
+
+  useEffect(() => {
     refreshPendingCount();
   }, [location.pathname, refreshPendingCount]);
 
+  function handleToggleTheme() {
+    setTheme((prev) => (prev === 'cinema' ? 'studio' : 'cinema'));
+  }
+
   return (
-    <Layout role={role} onRoleChange={setRole} pendingCount={pendingCount}>
+    <Layout
+      role={role}
+      onRoleChange={setRole}
+      theme={theme}
+      onToggleTheme={handleToggleTheme}
+      pendingCount={pendingCount}
+    >
       <Routes>
         <Route
           path="/"

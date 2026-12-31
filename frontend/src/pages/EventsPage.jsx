@@ -4,6 +4,7 @@ import { api, formatDate, formatINR } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
 import Notice from '../components/Notice';
 import ConfirmModal from '../components/ConfirmModal';
+import EventQuickPeek from '../components/EventQuickPeek';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -12,6 +13,12 @@ const STATUS_FILTERS = [
   { key: 'changes_requested', label: 'Changes requested' },
   { key: 'approved', label: 'Approved' },
 ];
+
+function handleSpotlightMove(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+}
 
 export default function EventsPage({ role, onEventsChanged }) {
   const navigate = useNavigate();
@@ -24,6 +31,7 @@ export default function EventsPage({ role, onEventsChanged }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [peekEventId, setPeekEventId] = useState(null);
 
   async function loadEvents() {
     setLoading(true);
@@ -102,28 +110,62 @@ export default function EventsPage({ role, onEventsChanged }) {
 
   return (
     <div>
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Campus events</h1>
-          <p className="page-subtitle">
-            Turn an event request into an exact budget and task plan, revise it
-            when funding drops, and record a version-specific faculty decision.
-          </p>
+      <section className="hero-split">
+        <div className="hero-main">
+          <div>
+            <div className="hero-kicker">
+              <span className="kicker-dot" aria-hidden="true" />
+              Exact integer-paise budgeting engine
+            </div>
+            <h1 className="hero-title" style={{ marginTop: 14 }}>
+              Event budgets, built to survive cuts.
+            </h1>
+            <p className="hero-sub" style={{ marginTop: 12 }}>
+              Model student club events, simulate funding cuts in real time with
+              protected essentials, compare any two versions side by side, and
+              record faculty approvals with zero silent edits.
+            </p>
+          </div>
+          <div className="action-row">
+            <Link to="/events/new" className="btn btn-primary">
+              Create event
+            </Link>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleLoadDemo}
+              disabled={loadingDemo}
+            >
+              {loadingDemo ? 'Loading example...' : 'Load ₹20k → ₹12k demo'}
+            </button>
+          </div>
         </div>
-        <div className="action-row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={handleLoadDemo}
-            disabled={loadingDemo}
-          >
-            {loadingDemo ? 'Loading example...' : 'Load example'}
-          </button>
-          <Link to="/events/new" className="btn btn-primary">
-            Create event
-          </Link>
+
+        <div className="hero-metrics">
+          <div className="metric-tile blue">
+            <span className="metric-label">Active events</span>
+            <span className="metric-value num">{counts.total}</span>
+            <span className="small muted">Tracked in SQLite</span>
+          </div>
+          <div className="metric-tile amber">
+            <span className="metric-label">Awaiting review</span>
+            <span className="metric-value num">{counts.pending}</span>
+            <span className="small muted">Frozen for faculty</span>
+          </div>
+          <div className="metric-tile green">
+            <span className="metric-label">Approved plans</span>
+            <span className="metric-value num">{counts.approved}</span>
+            <span className="small muted">Locked snapshots</span>
+          </div>
+          <div className="metric-tile pink">
+            <span className="metric-label">Total planned</span>
+            <span className="metric-value num">
+              {formatINR(counts.totalBudget)}
+            </span>
+            <span className="small muted">Across latest drafts</span>
+          </div>
         </div>
-      </div>
+      </section>
 
       {error && (
         <Notice tone="error" title="Could not complete action">
@@ -139,63 +181,40 @@ export default function EventsPage({ role, onEventsChanged }) {
       )}
 
       {!loading && events.length > 0 && (
-        <>
-          <div className="ledger-strip">
-            <div className="ledger-cell">
-              <div className="ledger-label">Active events</div>
-              <div className="ledger-value num">{counts.total}</div>
-            </div>
-            <div className="ledger-cell">
-              <div className="ledger-label">Awaiting review</div>
-              <div className="ledger-value num">{counts.pending}</div>
-            </div>
-            <div className="ledger-cell">
-              <div className="ledger-label">Approved plans</div>
-              <div className="ledger-value num good">{counts.approved}</div>
-            </div>
-            <div className="ledger-cell">
-              <div className="ledger-label">Total planned budget</div>
-              <div className="ledger-value num">
-                {formatINR(counts.totalBudget)}
-              </div>
-            </div>
+        <div className="filter-capsule">
+          <input
+            type="search"
+            className="search-input"
+            aria-label="Search events"
+            placeholder="Search events or requirements..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="pill-filters" role="group" aria-label="Filter by status">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                className={`filter-pill${statusFilter === f.key ? ' active' : ''}`}
+                onClick={() => setStatusFilter(f.key)}
+                aria-pressed={statusFilter === f.key}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-
-          <div className="filter-capsule">
-            <input
-              type="search"
-              className="search-input"
-              aria-label="Search events"
-              placeholder="Search events or requirements..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <div className="pill-filters" role="group" aria-label="Filter by status">
-              {STATUS_FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  className={`filter-pill${statusFilter === f.key ? ' active' : ''}`}
-                  onClick={() => setStatusFilter(f.key)}
-                  aria-pressed={statusFilter === f.key}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
+        </div>
       )}
 
       {loading ? (
         <div className="panel muted">Loading events...</div>
       ) : events.length === 0 ? (
         <div className="empty-state">
-          <h2>No events yet</h2>
+          <h2>No events on the board yet</h2>
           <p>
-            Create your first campus event or load the fictional{' '}
-            <strong>Campus Innovation Day</strong> example (₹20,000 initial
-            budget ready to revise to ₹12,000).
+            Create your first campus event or launch the fictional{' '}
+            <strong>Campus Innovation Day</strong> walkthrough (₹20,000 ready to
+            simulate and revise down to ₹12,000).
           </p>
           <div className="action-row" style={{ justifyContent: 'center' }}>
             <button
@@ -214,7 +233,7 @@ export default function EventsPage({ role, onEventsChanged }) {
       ) : filteredEvents.length === 0 ? (
         <div className="empty-state">
           <h2>No matching events</h2>
-          <p>Try clearing the search query or switching the status filter.</p>
+          <p>Clear your search query or switch the status filter pill.</p>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -237,21 +256,26 @@ export default function EventsPage({ role, onEventsChanged }) {
                 : `/events/${ev.id}`;
             const actionLabel =
               role === 'faculty' && ev.latest_status === 'pending'
-                ? 'Review version'
-                : 'Open plan';
+                ? 'Review now'
+                : 'Open cockpit';
             const displayBudget =
               ev.latest_budget_paise != null
                 ? ev.latest_budget_paise
                 : ev.budget_paise;
+            const statusKey = ev.latest_status || 'draft';
 
             return (
-              <article key={ev.id} className="event-card">
+              <article
+                key={ev.id}
+                className={`event-card status-${statusKey}`}
+                onPointerMove={handleSpotlightMove}
+              >
                 <div className="event-card-head">
                   <div>
                     <h2 className="event-card-title">{ev.title}</h2>
                     {ev.latest_version_number ? (
-                      <div className="small muted num">
-                        Version v{ev.latest_version_number}
+                      <div className="small muted mono">
+                        v{ev.latest_version_number}
                       </div>
                     ) : (
                       <div className="small muted">Draft not started</div>
@@ -289,9 +313,16 @@ export default function EventsPage({ role, onEventsChanged }) {
                   <Link to={targetPath} className="btn btn-primary btn-sm">
                     {actionLabel}
                   </Link>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setPeekEventId(ev.id)}
+                  >
+                    Quick peek
+                  </button>
                   <Link
                     to={`/events/${ev.id}/edit`}
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-ghost btn-sm"
                   >
                     Edit
                   </Link>
@@ -309,6 +340,11 @@ export default function EventsPage({ role, onEventsChanged }) {
           })}
         </div>
       )}
+
+      <EventQuickPeek
+        eventId={peekEventId}
+        onClose={() => setPeekEventId(null)}
+      />
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

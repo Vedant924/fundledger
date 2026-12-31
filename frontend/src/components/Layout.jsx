@@ -1,6 +1,13 @@
 import { Link, useLocation } from 'react-router-dom';
 
-export default function Layout({ role, onRoleChange, pendingCount = 0, children }) {
+export default function Layout({
+  role,
+  onRoleChange,
+  theme = 'cinema',
+  onToggleTheme,
+  pendingCount = 0,
+  children,
+}) {
   const location = useLocation();
   const isEventsHome = location.pathname === '/';
 
@@ -39,20 +46,33 @@ export default function Layout({ role, onRoleChange, pendingCount = 0, children 
             </nav>
           </div>
 
-          <div className="role-bar">
-            <span className="role-label">Demo role</span>
+          <div className="dock-controls">
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={onToggleTheme}
+              aria-label={`Switch to ${theme === 'cinema' ? 'Daylight Studio' : 'Cinema Dark'} color grade`}
+            >
+              <span aria-hidden="true">{theme === 'cinema' ? '☀' : '◐'}</span>
+              {theme === 'cinema' ? 'Studio' : 'Cinema'}
+            </button>
+
             <div
               className="role-toggle"
               role="group"
               aria-label="Demo role selector"
             >
+              <div
+                className={`role-thumb${role === 'faculty' ? ' faculty' : ''}`}
+                aria-hidden="true"
+              />
               <button
                 type="button"
                 className={`role-btn${role === 'organizer' ? ' active' : ''}`}
                 onClick={() => onRoleChange('organizer')}
                 aria-pressed={role === 'organizer'}
               >
-                Student organizer
+                Organizer
               </button>
               <button
                 type="button"
@@ -60,7 +80,7 @@ export default function Layout({ role, onRoleChange, pendingCount = 0, children 
                 onClick={() => onRoleChange('faculty')}
                 aria-pressed={role === 'faculty'}
               >
-                Faculty reviewer
+                Faculty
               </button>
             </div>
           </div>
@@ -69,18 +89,20 @@ export default function Layout({ role, onRoleChange, pendingCount = 0, children 
 
       <div className="demo-strip">
         <span>
-          Single-instance demo using fictional data. Demo roles carry no real
+          Single-instance demo using fictional data — demo roles carry no real
           institutional authority.
         </span>
         <span>
-          Viewing as:{' '}
+          Active role:{' '}
           <strong>
             {role === 'faculty' ? 'Faculty reviewer' : 'Student organizer'}
           </strong>
         </span>
       </div>
 
-      <main className="page-shell spatial-enter">{children}</main>
+      <main key={location.pathname} className="page-shell slide-stage">
+        {children}
+      </main>
     </div>
   );
 }

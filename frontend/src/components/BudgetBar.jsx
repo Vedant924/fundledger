@@ -58,14 +58,14 @@ export default function BudgetBar({ budgetPaise, essentialPaise, totalPaise }) {
         <span>
           <span
             className="alloc-dot"
-            style={{ background: 'var(--essential-color)' }}
+            style={{ background: 'var(--essential-dot)' }}
           />
           Essentials: {formatINR(safeEssential)}
         </span>
         <span>
           <span
             className="alloc-dot"
-            style={{ background: overBudget ? '#c13b3b' : 'var(--optional-color)' }}
+            style={{ background: overBudget ? '#ef4444' : 'var(--optional-dot)' }}
           />
           Optional: {formatINR(optionalPaise)}
         </span>
@@ -77,7 +77,7 @@ export default function BudgetBar({ budgetPaise, essentialPaise, totalPaise }) {
           <span>
             <span
               className="alloc-dot"
-              style={{ background: 'var(--buffer-color)' }}
+              style={{ background: 'var(--buffer-dot)' }}
             />
             Remaining: {formatINR(remainingPaise)}
           </span>
