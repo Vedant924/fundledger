@@ -44,6 +44,8 @@ export const api = {
     request(`/events/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteEvent: (id) => request(`/events/${id}`, { method: 'DELETE' }),
   loadDemo: () => request('/events/load-demo', { method: 'POST' }),
+  loadShowcase: () => request('/events/load-showcase', { method: 'POST' }),
+  getInsights: () => request('/events/insights'),
   createPlan: (eventId, body) =>
     request(`/events/${eventId}/plans`, {
       method: 'POST',

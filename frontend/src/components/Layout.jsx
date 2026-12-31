@@ -6,6 +6,7 @@ export default function Layout({
   theme = 'cinema',
   onToggleTheme,
   pendingCount = 0,
+  onOpenPalette,
   children,
 }) {
   const location = useLocation();
@@ -38,6 +39,12 @@ export default function Layout({
                 )}
               </Link>
               <Link
+                to="/insights"
+                className={`nav-link${location.pathname === '/insights' ? ' active' : ''}`}
+              >
+                Insights
+              </Link>
+              <Link
                 to="/events/new"
                 className={`nav-link${location.pathname === '/events/new' ? ' active' : ''}`}
               >
@@ -47,6 +54,15 @@ export default function Layout({
           </div>
 
           <div className="dock-controls">
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={onOpenPalette}
+              aria-label="Open command palette"
+            >
+              <span>Search</span>
+              <kbd className="kbd">Ctrl+K</kbd>
+            </button>
             <button
               type="button"
               className="theme-btn"

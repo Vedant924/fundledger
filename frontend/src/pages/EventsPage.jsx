@@ -5,6 +5,7 @@ import { StatusBadge } from '../components/StatusBadge';
 import Notice from '../components/Notice';
 import ConfirmModal from '../components/ConfirmModal';
 import EventQuickPeek from '../components/EventQuickPeek';
+import { useToast } from '../components/ToastProvider';
 
 const STATUS_FILTERS = [
   { key: 'all', label: 'All' },
@@ -22,6 +23,7 @@ function handleSpotlightMove(e) {
 
 export default function EventsPage({ role, onEventsChanged }) {
   const navigate = useNavigate();
+  const { pushToast } = useToast();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -58,9 +60,29 @@ export default function EventsPage({ role, onEventsChanged }) {
     try {
       const demo = await api.loadDemo();
       if (onEventsChanged) onEventsChanged();
+      pushToast('Opened Campus Innovation Day demo', 'success');
       navigate(`/events/${demo.id}`);
     } catch (err) {
       setError(err.message || 'Could not load the example event.');
+    } finally {
+      setLoadingDemo(false);
+    }
+  }
+
+  async function handleLoadShowcase() {
+    setLoadingDemo(true);
+    setError('');
+    try {
+      const res = await api.loadShowcase();
+      await loadEvents();
+      pushToast(
+        res.created_count > 0
+          ? `Added ${res.created_count} fictional showcase event(s)`
+          : 'All 3 showcase events are already loaded',
+        'success'
+      );
+    } catch (err) {
+      setError(err.message || 'Could not load showcase events.');
     } finally {
       setLoadingDemo(false);
     }
@@ -71,8 +93,10 @@ export default function EventsPage({ role, onEventsChanged }) {
     setDeleting(true);
     setError('');
     try {
+      const deletedName = deleteTarget.title;
       await api.deleteEvent(deleteTarget.id);
       setDeleteTarget(null);
+      pushToast(`Deleted "${deletedName}"`, 'info');
       await loadEvents();
     } catch (err) {
       setError(err.message || 'Could not delete event.');
@@ -136,7 +160,15 @@ export default function EventsPage({ role, onEventsChanged }) {
               onClick={handleLoadDemo}
               disabled={loadingDemo}
             >
-              {loadingDemo ? 'Loading example...' : 'Load ₹20k → ₹12k demo'}
+              {loadingDemo ? 'Loading...' : '₹20k → ₹12k demo'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-amber"
+              onClick={handleLoadShowcase}
+              disabled={loadingDemo}
+            >
+              Load 3-event showcase
             </button>
           </div>
         </div>

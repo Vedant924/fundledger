@@ -343,3 +343,36 @@ class VersionCompareResponse(BaseModel):
     expense_diffs: list[CompareExpenseItem]
     task_diffs: list[CompareTaskItem]
 
+
+class EventHealthItem(BaseModel):
+    event_id: int
+    title: str
+    event_date: date
+    attendance: int
+    status: PlanStatus | None
+    version_count: int
+    latest_plan_id: int | None
+    budget_paise: int
+    total_paise: int
+    essential_paise: int
+    optional_paise: int
+    saved_paise: int
+    tasks_total: int
+    tasks_completed: int
+
+
+class PortfolioInsightsResponse(BaseModel):
+    total_events: int
+    total_versions: int
+    status_counts: dict[str, int]
+    total_budget_paise: int
+    total_planned_paise: int
+    total_essential_paise: int
+    total_optional_paise: int
+    total_saved_via_revisions_paise: int
+    tasks_total: int
+    tasks_completed: int
+    task_completion_pct: int
+    events: list[EventHealthItem]
+
+

@@ -648,3 +648,40 @@ def test_compare_versions_and_cross_event_guard(client: TestClient) -> None:
     ).json()
     assert client.get(f"/api/plans/{v1_id}/compare/{other_plan['id']}").status_code == 422
 
+
+def test_showcase_seed_idempotent_and_insights_analytics(client: TestClient) -> None:
+    s1 = client.post("/api/events/load-showcase")
+    assert s1.status_code == 200
+    assert s1.json()["created_count"] == 3
+
+    # Second click creates 0 duplicates
+    s2 = client.post("/api/events/load-showcase")
+    assert s2.status_code == 200
+    assert s2.json()["created_count"] == 0
+
+    events = client.get("/api/events").json()
+    assert len(events) == 3
+
+    # Revise Campus Innovation Day v1 -> ₹12,000 so insights reports ₹8,000 saved
+    demo_ev = [e for e in events if e["title"] == "Campus Innovation Day"][0]
+    rev_resp = client.post(
+        f"/api/plans/{demo_ev['latest_plan_id']}/revisions",
+        json={"budget_paise": 1_200_000, "reason": "Showcase funding cut"},
+    )
+    assert rev_resp.status_code == 201
+
+    insights_resp = client.get("/api/events/insights")
+    assert insights_resp.status_code == 200
+    ins = insights_resp.json()
+
+    assert ins["total_events"] == 3
+    assert ins["total_versions"] == 4
+    assert ins["status_counts"]["draft"] == 1
+    assert ins["status_counts"]["pending"] == 1
+    assert ins["status_counts"]["approved"] == 1
+    assert ins["total_saved_via_revisions_paise"] == 800_000
+    assert ins["tasks_total"] == 12
+    assert ins["tasks_completed"] == 4
+    assert ins["task_completion_pct"] == 33
+
+

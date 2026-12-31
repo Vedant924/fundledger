@@ -11,7 +11,9 @@ import {
 import { ModeBadge, StatusBadge } from '../components/StatusBadge';
 import Notice from '../components/Notice';
 import BudgetBar from '../components/BudgetBar';
+import RadialBudgetRing from '../components/RadialBudgetRing';
 import PlanInspector from '../components/PlanInspector';
+import { useToast } from '../components/ToastProvider';
 
 function makeEditableExpense(exp) {
   return {
@@ -38,6 +40,7 @@ export default function PlanPage({ role }) {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { pushToast } = useToast();
 
   const [event, setEvent] = useState(null);
   const [activePlan, setActivePlan] = useState(null);
@@ -412,7 +415,10 @@ export default function PlanPage({ role }) {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => exportPlanCsv(activePlan)}
+                onClick={() => {
+                  exportPlanCsv(activePlan);
+                  pushToast(`Exported v${activePlan.version_number} budget CSV`, 'success');
+                }}
               >
                 Export CSV
               </button>
@@ -568,54 +574,67 @@ export default function PlanPage({ role }) {
       ) : (
         <div className={`cockpit-grid${showInspector ? '' : ' inspector-closed'}`}>
           <div>
-          <div className="ledger-strip">
-            <div className="ledger-cell">
-              <div className="ledger-label">Version budget limit</div>
-              <div className="ledger-value num">
-                {formatINR(liveMetrics.budgetPaise ?? activePlan.budget_paise)}
-              </div>
+          <div className="plan-visual-row">
+            <div className="panel radial-panel">
+              <RadialBudgetRing
+                budgetPaise={liveMetrics.budgetPaise ?? activePlan.budget_paise}
+                essentialPaise={liveMetrics.essential}
+                optionalPaise={Math.max(0, liveMetrics.total - liveMetrics.essential)}
+                size={148}
+                stroke={14}
+              />
             </div>
-            <div className="ledger-cell">
-              <div className="ledger-label">Planned total</div>
-              <div
-                className={`ledger-value num${
-                  liveMetrics.remaining !== null && liveMetrics.remaining < 0
-                    ? ' over'
-                    : ''
-                }`}
-              >
-                {formatINR(liveMetrics.total)}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="ledger-strip" style={{ marginBottom: 12 }}>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Version budget limit</div>
+                  <div className="ledger-value num">
+                    {formatINR(liveMetrics.budgetPaise ?? activePlan.budget_paise)}
+                  </div>
+                </div>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Planned total</div>
+                  <div
+                    className={`ledger-value num${
+                      liveMetrics.remaining !== null && liveMetrics.remaining < 0
+                        ? ' over'
+                        : ''
+                    }`}
+                  >
+                    {formatINR(liveMetrics.total)}
+                  </div>
+                </div>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Essential total</div>
+                  <div className="ledger-value num">
+                    {formatINR(liveMetrics.essential)}
+                  </div>
+                </div>
+                <div className="ledger-cell">
+                  <div className="ledger-label">Remaining</div>
+                  <div
+                    className={`ledger-value num${
+                      liveMetrics.remaining !== null && liveMetrics.remaining < 0
+                        ? ' over'
+                        : liveMetrics.remaining !== null && liveMetrics.remaining >= 0
+                          ? ' good'
+                          : ''
+                    }`}
+                  >
+                    {liveMetrics.remaining !== null
+                      ? formatINR(liveMetrics.remaining)
+                      : '—'}
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="ledger-cell">
-              <div className="ledger-label">Essential total</div>
-              <div className="ledger-value num">
-                {formatINR(liveMetrics.essential)}
-              </div>
-            </div>
-            <div className="ledger-cell">
-              <div className="ledger-label">Remaining</div>
-              <div
-                className={`ledger-value num${
-                  liveMetrics.remaining !== null && liveMetrics.remaining < 0
-                    ? ' over'
-                    : liveMetrics.remaining !== null && liveMetrics.remaining >= 0
-                      ? ' good'
-                      : ''
-                }`}
-              >
-                {liveMetrics.remaining !== null
-                  ? formatINR(liveMetrics.remaining)
-                  : '—'}
-              </div>
+
+              <BudgetBar
+                budgetPaise={liveMetrics.budgetPaise ?? activePlan.budget_paise}
+                essentialPaise={liveMetrics.essential}
+                totalPaise={liveMetrics.total}
+              />
             </div>
           </div>
-
-          <BudgetBar
-            budgetPaise={liveMetrics.budgetPaise ?? activePlan.budget_paise}
-            essentialPaise={liveMetrics.essential}
-            totalPaise={liveMetrics.total}
-          />
 
           {!isEditable && (
             <Notice tone="info" title={`Version v${activePlan.version_number} is read-only`}>

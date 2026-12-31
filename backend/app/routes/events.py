@@ -8,9 +8,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
-from app.demo_data import load_demo_event
+from app.demo_data import load_demo_event, load_showcase_events
 from app.models import Event, PlanVersion, utcnow
-from app.schemas import EventCreate, EventDetail, EventSummary, EventUpdate
+from app.schemas import (
+    EventCreate,
+    EventDetail,
+    EventHealthItem,
+    EventSummary,
+    EventUpdate,
+    PortfolioInsightsResponse,
+)
 from app.services.planning import (
     build_plan_response,
     build_plan_summary,
@@ -117,6 +124,127 @@ def load_demo(response: Response, db: Session = Depends(get_db)) -> EventDetail:
     loaded = _get_event_or_404(db, event.id)
     assert loaded is not None
     return _to_event_detail(db, loaded)
+
+
+@router.post("/load-showcase")
+def load_showcase(db: Session = Depends(get_db)):
+    result = load_showcase_events(db)
+    return {"loaded": True, "created_count": result["created"]}
+
+
+@router.get("/insights", response_model=PortfolioInsightsResponse)
+def get_portfolio_insights(db: Session = Depends(get_db)) -> PortfolioInsightsResponse:
+    events = (
+        db.execute(
+            select(Event)
+            .options(
+                selectinload(Event.plan_versions).selectinload(PlanVersion.expenses),
+                selectinload(Event.plan_versions).selectinload(PlanVersion.tasks),
+            )
+            .order_by(Event.updated_at.desc(), Event.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+
+    status_counts = {
+        "draft": 0,
+        "pending": 0,
+        "changes_requested": 0,
+        "approved": 0,
+        "unplanned": 0,
+    }
+    total_versions = 0
+    total_budget = 0
+    total_planned = 0
+    total_essential = 0
+    total_optional = 0
+    total_saved = 0
+    tasks_total = 0
+    tasks_completed = 0
+    items: list[EventHealthItem] = []
+
+    for ev in events:
+        versions = ev.plan_versions
+        total_versions += len(versions)
+        if not versions:
+            status_counts["unplanned"] += 1
+            total_budget += ev.budget_paise
+            items.append(
+                EventHealthItem(
+                    event_id=ev.id,
+                    title=ev.title,
+                    event_date=ev.event_date,
+                    attendance=ev.attendance,
+                    status=None,
+                    version_count=0,
+                    latest_plan_id=None,
+                    budget_paise=ev.budget_paise,
+                    total_paise=0,
+                    essential_paise=0,
+                    optional_paise=0,
+                    saved_paise=0,
+                    tasks_total=0,
+                    tasks_completed=0,
+                )
+            )
+            continue
+
+        first = versions[0]
+        latest = versions[-1]
+        status_counts[latest.status] = status_counts.get(latest.status, 0) + 1
+
+        first_total = sum(e.amount_paise for e in first.expenses)
+        latest_total = sum(e.amount_paise for e in latest.expenses)
+        latest_ess = sum(e.amount_paise for e in latest.expenses if e.essential)
+        latest_opt = latest_total - latest_ess
+        saved = max(0, first_total - latest_total)
+
+        ev_tasks_total = len(latest.tasks)
+        ev_tasks_done = sum(1 for t in latest.tasks if t.completed)
+
+        total_budget += latest.budget_paise
+        total_planned += latest_total
+        total_essential += latest_ess
+        total_optional += latest_opt
+        total_saved += saved
+        tasks_total += ev_tasks_total
+        tasks_completed += ev_tasks_done
+
+        items.append(
+            EventHealthItem(
+                event_id=ev.id,
+                title=ev.title,
+                event_date=ev.event_date,
+                attendance=ev.attendance,
+                status=latest.status,  # type: ignore[arg-type]
+                version_count=len(versions),
+                latest_plan_id=latest.id,
+                budget_paise=latest.budget_paise,
+                total_paise=latest_total,
+                essential_paise=latest_ess,
+                optional_paise=latest_opt,
+                saved_paise=saved,
+                tasks_total=ev_tasks_total,
+                tasks_completed=ev_tasks_done,
+            )
+        )
+
+    pct = round((tasks_completed / tasks_total) * 100) if tasks_total > 0 else 0
+    return PortfolioInsightsResponse(
+        total_events=len(events),
+        total_versions=total_versions,
+        status_counts=status_counts,
+        total_budget_paise=total_budget,
+        total_planned_paise=total_planned,
+        total_essential_paise=total_essential,
+        total_optional_paise=total_optional,
+        total_saved_via_revisions_paise=total_saved,
+        tasks_total=tasks_total,
+        tasks_completed=tasks_completed,
+        task_completion_pct=pct,
+        events=items,
+    )
 
 
 @router.get("/{event_id}", response_model=EventDetail)
