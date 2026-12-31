@@ -1,15 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, formatDate, formatINR } from '../api/client';
 import { StatusBadge } from '../components/StatusBadge';
 import Notice from '../components/Notice';
+import ConfirmModal from '../components/ConfirmModal';
 
-export default function EventsPage({ role }) {
+const STATUS_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'draft', label: 'Draft' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'changes_requested', label: 'Changes requested' },
+  { key: 'approved', label: 'Approved' },
+];
+
+export default function EventsPage({ role, onEventsChanged }) {
   const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [loadingDemo, setLoadingDemo] = useState(false);
+
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   async function loadEvents() {
     setLoading(true);
@@ -17,6 +31,7 @@ export default function EventsPage({ role }) {
     try {
       const data = await api.listEvents();
       setEvents(data);
+      if (onEventsChanged) onEventsChanged();
     } catch (err) {
       setError(err.message || 'Could not load events.');
     } finally {
@@ -26,6 +41,7 @@ export default function EventsPage({ role }) {
 
   useEffect(() => {
     loadEvents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleLoadDemo() {
@@ -33,6 +49,7 @@ export default function EventsPage({ role }) {
     setError('');
     try {
       const demo = await api.loadDemo();
+      if (onEventsChanged) onEventsChanged();
       navigate(`/events/${demo.id}`);
     } catch (err) {
       setError(err.message || 'Could not load the example event.');
@@ -40,6 +57,48 @@ export default function EventsPage({ role }) {
       setLoadingDemo(false);
     }
   }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError('');
+    try {
+      await api.deleteEvent(deleteTarget.id);
+      setDeleteTarget(null);
+      await loadEvents();
+    } catch (err) {
+      setError(err.message || 'Could not delete event.');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const counts = useMemo(() => {
+    const pending = events.filter((e) => e.latest_status === 'pending').length;
+    const approved = events.filter((e) => e.latest_status === 'approved').length;
+    const totalBudget = events.reduce(
+      (sum, e) =>
+        sum + (e.latest_budget_paise != null ? e.latest_budget_paise : e.budget_paise),
+      0
+    );
+    return { total: events.length, pending, approved, totalBudget };
+  }, [events]);
+
+  const filteredEvents = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return events.filter((ev) => {
+      if (statusFilter !== 'all') {
+        const s = ev.latest_status || 'draft';
+        if (s !== statusFilter) return false;
+      }
+      if (q) {
+        const hay = `${ev.title} ${ev.requirements || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [events, query, statusFilter]);
 
   return (
     <div>
@@ -67,7 +126,7 @@ export default function EventsPage({ role }) {
       </div>
 
       {error && (
-        <Notice tone="error" title="Could not load events">
+        <Notice tone="error" title="Could not complete action">
           {error}{' '}
           <button
             type="button"
@@ -77,6 +136,55 @@ export default function EventsPage({ role }) {
             Retry
           </button>
         </Notice>
+      )}
+
+      {!loading && events.length > 0 && (
+        <>
+          <div className="ledger-strip">
+            <div className="ledger-cell">
+              <div className="ledger-label">Active events</div>
+              <div className="ledger-value num">{counts.total}</div>
+            </div>
+            <div className="ledger-cell">
+              <div className="ledger-label">Awaiting review</div>
+              <div className="ledger-value num">{counts.pending}</div>
+            </div>
+            <div className="ledger-cell">
+              <div className="ledger-label">Approved plans</div>
+              <div className="ledger-value num good">{counts.approved}</div>
+            </div>
+            <div className="ledger-cell">
+              <div className="ledger-label">Total planned budget</div>
+              <div className="ledger-value num">
+                {formatINR(counts.totalBudget)}
+              </div>
+            </div>
+          </div>
+
+          <div className="filter-capsule">
+            <input
+              type="search"
+              className="search-input"
+              aria-label="Search events"
+              placeholder="Search events or requirements..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <div className="pill-filters" role="group" aria-label="Filter by status">
+              {STATUS_FILTERS.map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  className={`filter-pill${statusFilter === f.key ? ' active' : ''}`}
+                  onClick={() => setStatusFilter(f.key)}
+                  aria-pressed={statusFilter === f.key}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
       )}
 
       {loading ? (
@@ -103,9 +211,24 @@ export default function EventsPage({ role }) {
             </Link>
           </div>
         </div>
+      ) : filteredEvents.length === 0 ? (
+        <div className="empty-state">
+          <h2>No matching events</h2>
+          <p>Try clearing the search query or switching the status filter.</p>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setQuery('');
+              setStatusFilter('all');
+            }}
+          >
+            Reset filters
+          </button>
+        </div>
       ) : (
         <div className="event-grid">
-          {events.map((ev) => {
+          {filteredEvents.map((ev) => {
             const targetPath =
               role === 'faculty' &&
               ev.latest_plan_id &&
@@ -170,14 +293,36 @@ export default function EventsPage({ role }) {
                     to={`/events/${ev.id}/edit`}
                     className="btn btn-secondary btn-sm"
                   >
-                    Edit details
+                    Edit
                   </Link>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    style={{ marginLeft: 'auto', color: 'var(--changes-fg)' }}
+                    onClick={() => setDeleteTarget(ev)}
+                  >
+                    Delete
+                  </button>
                 </div>
               </article>
             );
           })}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete event?"
+        message={
+          deleteTarget
+            ? `This permanently deletes "${deleteTarget.title}" along with all its plan versions, expenses, tasks, and review history.`
+            : ''
+        }
+        confirmLabel="Delete event"
+        busy={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

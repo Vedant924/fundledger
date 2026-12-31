@@ -1,13 +1,13 @@
 import { Link, useLocation } from 'react-router-dom';
 
-export default function Layout({ role, onRoleChange, children }) {
+export default function Layout({ role, onRoleChange, pendingCount = 0, children }) {
   const location = useLocation();
   const isEventsHome = location.pathname === '/';
 
   return (
     <div>
-      <header className="app-header">
-        <div className="header-inner">
+      <div className="dock-wrap">
+        <header className="app-dock">
           <div className="brand-group">
             <Link to="/" className="brand">
               <span className="brand-mark" aria-hidden="true">
@@ -21,6 +21,14 @@ export default function Layout({ role, onRoleChange, children }) {
                 className={`nav-link${isEventsHome ? ' active' : ''}`}
               >
                 Events
+                {pendingCount > 0 && (
+                  <span
+                    className="nav-count num"
+                    title={`${pendingCount} plan(s) waiting for faculty review`}
+                  >
+                    {pendingCount}
+                  </span>
+                )}
               </Link>
               <Link
                 to="/events/new"
@@ -56,25 +64,23 @@ export default function Layout({ role, onRoleChange, children }) {
               </button>
             </div>
           </div>
-        </div>
-      </header>
-
-      <div className="demo-strip">
-        <div className="demo-strip-inner">
-          <span>
-            Single-instance demo using fictional data. Demo roles carry no real
-            institutional authority.
-          </span>
-          <span>
-            Viewing as:{' '}
-            <strong>
-              {role === 'faculty' ? 'Faculty reviewer' : 'Student organizer'}
-            </strong>
-          </span>
-        </div>
+        </header>
       </div>
 
-      <main className="page-shell">{children}</main>
+      <div className="demo-strip">
+        <span>
+          Single-instance demo using fictional data. Demo roles carry no real
+          institutional authority.
+        </span>
+        <span>
+          Viewing as:{' '}
+          <strong>
+            {role === 'faculty' ? 'Faculty reviewer' : 'Student organizer'}
+          </strong>
+        </span>
+      </div>
+
+      <main className="page-shell spatial-enter">{children}</main>
     </div>
   );
 }

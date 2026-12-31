@@ -6,6 +6,7 @@ import {
   parseRupeesToPaise,
 } from '../api/client';
 import Notice from '../components/Notice';
+import BudgetBar from '../components/BudgetBar';
 import { StatusBadge } from '../components/StatusBadge';
 
 export default function RevisionPage() {
@@ -143,6 +144,12 @@ export default function RevisionPage() {
           </div>
         </div>
       </div>
+
+      <BudgetBar
+        budgetPaise={sourcePlan.budget_paise}
+        essentialPaise={sourcePlan.essential_total_paise}
+        totalPaise={sourcePlan.total_paise}
+      />
 
       <form className="panel" onSubmit={handleProposeRevision}>
         <div className="form-grid">

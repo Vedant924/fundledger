@@ -42,6 +42,7 @@ export const api = {
     request('/events', { method: 'POST', body: JSON.stringify(body) }),
   updateEvent: (id, body) =>
     request(`/events/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteEvent: (id) => request(`/events/${id}`, { method: 'DELETE' }),
   loadDemo: () => request('/events/load-demo', { method: 'POST' }),
   createPlan: (eventId, body) =>
     request(`/events/${eventId}/plans`, {
@@ -59,6 +60,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  toggleTaskCompletion: (planId, taskId, completed) =>
+    request(`/plans/${planId}/tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ completed }),
+    }),
+  comparePlans: (basePlanId, targetPlanId) =>
+    request(`/plans/${basePlanId}/compare/${targetPlanId}`),
   submitReview: (planId, body) =>
     request(`/plans/${planId}/reviews`, {
       method: 'POST',
@@ -66,6 +74,45 @@ export const api = {
     }),
   listReviews: (planId) => request(`/plans/${planId}/reviews`),
 };
+
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replaceAll('"', '""')}"`;
+  }
+  return str;
+}
+
+export function exportPlanCsv(plan) {
+  const header = ['Item', 'Type', 'Priority', 'Amount (INR)', 'Min (INR)', 'Rationale'];
+  const rows = plan.expenses.map((e) => [
+    e.name,
+    e.essential ? 'Essential' : 'Optional',
+    e.priority,
+    paiseToRupeeInput(e.amount_paise),
+    paiseToRupeeInput(e.min_amount_paise || 0),
+    e.reason || '',
+  ]);
+  rows.push(['', '', '', '', '', '']);
+  rows.push(['Budget limit', '', '', paiseToRupeeInput(plan.budget_paise), '', '']);
+  rows.push(['Planned total', '', '', paiseToRupeeInput(plan.total_paise), '', '']);
+  rows.push(['Remaining', '', '', paiseToRupeeInput(plan.remaining_paise), '', '']);
+
+  const csv = [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeTitle = (plan.event_title || 'campusops')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  a.href = url;
+  a.download = `${safeTitle || 'plan'}-v${plan.version_number}-budget.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 // Exact integer paise formatting & parsing (avoids float rounding errors).
 const inrWhole = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });

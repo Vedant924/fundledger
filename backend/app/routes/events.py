@@ -163,3 +163,18 @@ def update_event(
     refreshed = _get_event_or_404(db, event_id)
     assert refreshed is not None
     return _to_event_detail(db, refreshed)
+
+
+@router.delete("/{event_id}")
+def delete_event(event_id: int, db: Session = Depends(get_db)):
+    event = db.get(Event, event_id)
+    if event is None:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content={"message": f"Event {event_id} was not found.", "details": []},
+        )
+    deleted_title = event.title
+    db.delete(event)
+    db.commit()
+    return {"deleted": True, "id": event_id, "title": deleted_title}
+

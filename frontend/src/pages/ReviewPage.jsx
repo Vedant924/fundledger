@@ -8,6 +8,7 @@ import {
   formatTimestamp,
 } from '../api/client';
 import Notice from '../components/Notice';
+import BudgetBar from '../components/BudgetBar';
 import { ModeBadge, StatusBadge } from '../components/StatusBadge';
 
 export default function ReviewPage({ role, onRoleChange }) {
@@ -178,6 +179,12 @@ export default function ReviewPage({ role, onRoleChange }) {
           </div>
         </div>
       </div>
+
+      <BudgetBar
+        budgetPaise={plan.budget_paise}
+        essentialPaise={plan.essential_total_paise}
+        totalPaise={plan.total_paise}
+      />
 
       <div className="panel">
         <h2 className="panel-title">Plan summary</h2>

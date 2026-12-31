@@ -301,3 +301,45 @@ class AIStructuredPlan(BaseModel):
     summary: str = Field(..., min_length=1, max_length=2000)
     expenses: list[ExpenseInput] = Field(..., min_length=1)
     tasks: list[TaskInput] = Field(default_factory=list)
+
+
+class TaskCompletionUpdate(BaseModel):
+    completed: bool
+
+
+class CompareExpenseItem(BaseModel):
+    name: str
+    essential: bool
+    priority: int
+    base_amount_paise: int | None
+    target_amount_paise: int | None
+    delta_paise: int
+    status: Literal["added", "removed", "changed", "unchanged"]
+    note: str
+
+
+class CompareTaskItem(BaseModel):
+    title: str
+    owner_role: str
+    base_due_date: date | None
+    target_due_date: date | None
+    status: Literal["added", "removed", "changed", "unchanged"]
+
+
+class VersionCompareResponse(BaseModel):
+    event_id: int
+    base_plan_id: int
+    base_version_number: int
+    base_status: PlanStatus
+    base_budget_paise: int
+    base_total_paise: int
+    target_plan_id: int
+    target_version_number: int
+    target_status: PlanStatus
+    target_budget_paise: int
+    target_total_paise: int
+    budget_delta_paise: int
+    total_delta_paise: int
+    expense_diffs: list[CompareExpenseItem]
+    task_diffs: list[CompareTaskItem]
+

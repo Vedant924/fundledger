@@ -46,8 +46,8 @@ campusops/
       schemas.py           # Pydantic v2 request/response + AI validation schemas
       demo_data.py         # Idempotent fictional Campus Innovation Day loader
       routes/
-        events.py          # GET/POST/PUT /api/events, POST /api/events/load-demo
-        plans.py           # POST /api/events/{id}/plans, GET/PUT /api/plans/{id}, POST /revisions
+        events.py          # GET/POST/PUT/DELETE /api/events, POST /api/events/load-demo
+        plans.py           # POST /api/events/{id}/plans, GET/PUT /api/plans/{id}, POST /revisions, PATCH /tasks/{task_id}, GET /compare/{other_id}
         reviews.py         # GET/POST /api/plans/{id}/reviews
       services/
         budgeting.py       # Integer paise totals, warnings, deterministic revision
@@ -56,13 +56,13 @@ campusops/
         ai_provider.py     # Optional Gemini/OpenAI structured output adapter
     tests/
       conftest.py
-      test_campusops.py    # 11 pytest tests covering backend acceptance criteria
+      test_campusops.py    # 14 pytest tests covering backend acceptance criteria
   frontend/
     src/
-      api/client.js        # fetch wrapper + exact rupee↔paise parsing/formatting
-      components/          # Layout, StatusBadge, Notice
-      pages/               # EventsPage, EventEditorPage, PlanPage, RevisionPage, ReviewPage, ApprovedPage
-      styles/app.css       # Responsive CSS tokens and ledger styles
+      api/client.js        # fetch wrapper + exact rupee↔paise parsing/formatting + CSV export
+      components/          # Layout (floating dock), StatusBadge, Notice, BudgetBar, ConfirmModal
+      pages/               # EventsPage, EventEditorPage, PlanPage, RevisionPage, ReviewPage, ApprovedPage, ComparePage
+      styles/app.css       # Light Glassmorphic Spatial UI + responsive + print memo styles
   Dockerfile               # Multi-stage single-service production build
   render.yaml              # Render deployment blueprint with persistent SQLite disk
   requirements.txt
@@ -127,14 +127,15 @@ Open `http://localhost:5173`.
 .\.venv\Scripts\python.exe -m pytest backend\tests -v
 ```
 
-Latest verified run: **11 passed, 1 Starlette deprecation warning** in ~1.21s covering:
+Latest verified run: **14 passed, 1 Starlette deprecation warning** in ~1.9s covering:
 - Health readiness check
-- Event creation & rejection of zero attendance, negative money, empty title, malformed date
+- Event creation, deletion (`DELETE /api/events/{id}`), & rejection of zero attendance, negative money, empty title, malformed date
 - Manual plan persistence with exact integer paise across simulated app restart
-- Task due date validation (`due_date <= event_date`)
+- Task due date validation (`due_date <= event_date`) & execution progress toggle on approved/frozen plans (`PATCH /api/plans/{id}/tasks/{task_id}`)
 - Idempotent demo seed & exact ₹20,000 → ₹12,000 revision preserving essentials
 - Rejection of revisions below essential costs and below optional minimums
 - Deterministic priority/headroom tie-breaking
+- Arbitrary version history comparison (`GET /api/plans/{base}/compare/{target}`) & cross-event guard
 - Review state machine, frozen versions, required comment for `changes_requested`, superseded version rejection
 - Blocking submission of infeasible drafts
 - Spawning a new draft on event detail updates

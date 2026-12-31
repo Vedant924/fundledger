@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   api,
+  exportPlanCsv,
   formatDate,
   formatINR,
   paiseToRupeeInput,
@@ -9,6 +10,7 @@ import {
 } from '../api/client';
 import { ModeBadge, StatusBadge } from '../components/StatusBadge';
 import Notice from '../components/Notice';
+import BudgetBar from '../components/BudgetBar';
 
 function makeEditableExpense(exp) {
   return {
@@ -23,6 +25,7 @@ function makeEditableExpense(exp) {
 
 function makeEditableTask(task) {
   return {
+    id: task.id,
     title: task.title,
     owner_role: task.owner_role || 'Organizer',
     due_date: task.due_date,
@@ -114,6 +117,13 @@ export default function PlanPage({ role }) {
     const remaining = budgetPaise !== null ? budgetPaise - total : null;
     return { budgetPaise, total, essential, remaining, hasInvalidMoney };
   }, [budgetRupees, expenses]);
+
+  const taskProgress = useMemo(() => {
+    const total = tasks.length;
+    const completed = tasks.filter((t) => t.completed).length;
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, pct };
+  }, [tasks]);
 
   function serializeDraftInputs() {
     const budgetPaise = parseRupeesToPaise(budgetRupees);
@@ -291,6 +301,22 @@ export default function PlanPage({ role }) {
     }
   }
 
+  async function handleFrozenTaskToggle(idx, nextVal) {
+    const row = tasks[idx];
+    if (!row?.id || !activePlan) return;
+    setTasks((prev) =>
+      prev.map((t, i) => (i === idx ? { ...t, completed: nextVal } : t))
+    );
+    try {
+      await api.toggleTaskCompletion(activePlan.id, row.id, nextVal);
+    } catch (err) {
+      setTasks((prev) =>
+        prev.map((t, i) => (i === idx ? { ...t, completed: !nextVal } : t))
+      );
+      setError(err.message || 'Could not update task progress.');
+    }
+  }
+
   function updateExpense(index, patch) {
     setExpenses((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, ...patch } : row))
@@ -342,13 +368,30 @@ export default function PlanPage({ role }) {
           <Link to={`/events/${event.id}/edit`} className="btn btn-secondary btn-sm">
             Edit event
           </Link>
-          {activePlan && (
+          {event.versions.length >= 2 && (
             <Link
-              to={`/plans/${activePlan.id}/revise`}
+              to={`/events/${event.id}/compare`}
               className="btn btn-secondary btn-sm"
             >
-              Revise budget
+              Compare versions
             </Link>
+          )}
+          {activePlan && (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => exportPlanCsv(activePlan)}
+              >
+                Export CSV
+              </button>
+              <Link
+                to={`/plans/${activePlan.id}/revise`}
+                className="btn btn-secondary btn-sm"
+              >
+                Revise budget
+              </Link>
+            </>
           )}
           {activePlan && activePlan.status === 'pending' && (
             <Link
@@ -378,7 +421,7 @@ export default function PlanPage({ role }) {
       </div>
 
       {event.requirements && (
-        <div className="panel" style={{ padding: '12px 16px' }}>
+        <div className="panel" style={{ padding: '12px 18px' }}>
           <span className="small muted">Essential requirements: </span>
           <span className="small">{event.requirements}</span>
         </div>
@@ -497,9 +540,7 @@ export default function PlanPage({ role }) {
             <div className="ledger-cell">
               <div className="ledger-label">Version budget limit</div>
               <div className="ledger-value num">
-                {formatINR(
-                  liveMetrics.budgetPaise ?? activePlan.budget_paise
-                )}
+                {formatINR(liveMetrics.budgetPaise ?? activePlan.budget_paise)}
               </div>
             </div>
             <div className="ledger-cell">
@@ -538,13 +579,19 @@ export default function PlanPage({ role }) {
             </div>
           </div>
 
+          <BudgetBar
+            budgetPaise={liveMetrics.budgetPaise ?? activePlan.budget_paise}
+            essentialPaise={liveMetrics.essential}
+            totalPaise={liveMetrics.total}
+          />
+
           {!isEditable && (
             <Notice tone="info" title={`Version v${activePlan.version_number} is read-only`}>
               <div className="action-row" style={{ marginTop: 6 }}>
                 <span>
                   {!activePlan.is_latest
                     ? 'A newer version exists. Earlier versions remain frozen for audit history.'
-                    : `This version is ${activePlan.status.replace('_', ' ')} and frozen.`}
+                    : `This version is ${activePlan.status.replace('_', ' ')} and frozen. Task progress checkboxes remain interactive.`}
                 </span>
                 <button
                   type="button"
@@ -794,6 +841,7 @@ export default function PlanPage({ role }) {
                     setTasks((prev) => [
                       ...prev,
                       {
+                        id: null,
                         title: '',
                         owner_role: 'Organizer',
                         due_date: event.event_date,
@@ -807,6 +855,20 @@ export default function PlanPage({ role }) {
                 </button>
               )}
             </div>
+
+            {taskProgress.total > 0 && (
+              <div className="progress-row">
+                <div className="progress-track" aria-hidden="true">
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${taskProgress.pct}%` }}
+                  />
+                </div>
+                <span className="small num muted">
+                  {taskProgress.completed}/{taskProgress.total} completed ({taskProgress.pct}%)
+                </span>
+              </div>
+            )}
 
             <div className="table-wrap">
               <table className="data-table">
@@ -828,22 +890,24 @@ export default function PlanPage({ role }) {
                     </tr>
                   ) : (
                     tasks.map((row, idx) => (
-                      <tr key={idx}>
+                      <tr key={row.id ?? `new-${idx}`}>
                         <td className="center">
                           <input
                             aria-label={`Task ${idx + 1} completed`}
                             type="checkbox"
                             checked={row.completed}
-                            disabled={!isEditable}
+                            disabled={!isEditable && !row.id}
                             onChange={(e) =>
-                              updateTask(idx, { completed: e.target.checked })
+                              isEditable
+                                ? updateTask(idx, { completed: e.target.checked })
+                                : handleFrozenTaskToggle(idx, e.target.checked)
                             }
                           />
                         </td>
                         <td>
                           <input
                             aria-label={`Task ${idx + 1} title`}
-                            className="cell-input"
+                            className={`cell-input${row.completed ? ' task-done' : ''}`}
                             value={row.title}
                             disabled={!isEditable}
                             onChange={(e) =>
@@ -899,35 +963,14 @@ export default function PlanPage({ role }) {
             </div>
           </div>
 
-          <div className="action-row">
-            {isEditable && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleSaveDraft}
-                  disabled={Boolean(busyAction)}
-                >
-                  {busyAction === 'save' ? 'Saving...' : 'Save draft'}
-                </button>
-                <Link
-                  to={`/plans/${activePlan.id}/revise`}
-                  className="btn btn-secondary"
-                >
-                  Propose budget revision
-                </Link>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={handleSubmitForReview}
-                  disabled={Boolean(busyAction) || liveMetrics.hasInvalidMoney}
-                >
-                  {busyAction === 'submit'
-                    ? 'Submitting...'
-                    : dirty
-                      ? 'Save and submit for review'
-                      : 'Submit for review'}
-                </button>
+          {isEditable && (
+            <div className="sticky-action-dock">
+              <div className="small muted num">
+                {dirty ? 'Unsaved changes · ' : ''}
+                Total <strong>{formatINR(liveMetrics.total)}</strong> /{' '}
+                {formatINR(liveMetrics.budgetPaise ?? activePlan.budget_paise)}
+              </div>
+              <div className="action-row">
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
@@ -938,9 +981,35 @@ export default function PlanPage({ role }) {
                     ? 'Requesting AI...'
                     : 'Generate AI version'}
                 </button>
-              </>
-            )}
-          </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleSaveDraft}
+                  disabled={Boolean(busyAction)}
+                >
+                  {busyAction === 'save' ? 'Saving...' : 'Save draft'}
+                </button>
+                <Link
+                  to={`/plans/${activePlan.id}/revise`}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Propose budget revision
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleSubmitForReview}
+                  disabled={Boolean(busyAction) || liveMetrics.hasInvalidMoney}
+                >
+                  {busyAction === 'submit'
+                    ? 'Submitting...'
+                    : dirty
+                      ? 'Save and submit for review'
+                      : 'Submit for review'}
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

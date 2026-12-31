@@ -504,3 +504,147 @@ def test_ai_provider_missing_credentials_timeout_and_malformed(tmp_path: Path) -
         )
         assert plan.summary == "Mocked AI plan"
         assert plan.expenses[0].amount_paise == 300_000
+
+
+def test_delete_event_and_404(client: TestClient) -> None:
+    ev = client.post("/api/events/load-demo").json()
+    ev_id = ev["id"]
+
+    del_resp = client.delete(f"/api/events/{ev_id}")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted"] is True
+
+    assert client.get(f"/api/events/{ev_id}").status_code == 404
+    assert client.delete(f"/api/events/{ev_id}").status_code == 404
+
+
+def test_toggle_task_completion_on_approved_plan(client: TestClient) -> None:
+    ev = client.post("/api/events/load-demo").json()
+    v1_id = ev["latest_plan"]["id"]
+    task_id = ev["latest_plan"]["tasks"][0]["id"]
+
+    # Submit and approve v1
+    assert (
+        client.post(f"/api/plans/{v1_id}/reviews", json={"decision": "submitted"}).status_code
+        == 200
+    )
+    assert (
+        client.post(f"/api/plans/{v1_id}/reviews", json={"decision": "approved"}).status_code
+        == 200
+    )
+
+    # Toggle task completion without mutating frozen budget
+    patch_resp = client.patch(
+        f"/api/plans/{v1_id}/tasks/{task_id}", json={"completed": True}
+    )
+    assert patch_resp.status_code == 200
+    assert patch_resp.json()["completed"] is True
+
+    reloaded = client.get(f"/api/plans/{v1_id}").json()
+    assert reloaded["status"] == "approved"
+    assert reloaded["total_paise"] == 2_000_000
+    matched = [t for t in reloaded["tasks"] if t["id"] == task_id][0]
+    assert matched["completed"] is True
+
+    # Missing task returns 404
+    assert (
+        client.patch(f"/api/plans/{v1_id}/tasks/99999", json={"completed": True}).status_code
+        == 404
+    )
+
+
+def test_compare_versions_and_cross_event_guard(client: TestClient) -> None:
+    ev = client.post("/api/events/load-demo").json()
+    v1_id = ev["latest_plan"]["id"]
+    v2 = client.post(
+        f"/api/plans/{v1_id}/revisions",
+        json={"budget_paise": 1_200_000, "reason": "Funding cut"},
+    ).json()["plan"]
+    v2_id = v2["id"]
+
+    # Edit v2 to add a new expense & remove Promotion
+    updated_expenses = [
+        {
+            "name": e["name"],
+            "amount_paise": e["amount_paise"],
+            "essential": e["essential"],
+            "priority": e["priority"],
+            "reason": e["reason"],
+            "min_amount_paise": e["min_amount_paise"],
+        }
+        for e in v2["expenses"]
+        if e["name"] != "Promotion"
+    ]
+    updated_expenses.append(
+        {
+            "name": "Certificates",
+            "amount_paise": 100_000,
+            "essential": False,
+            "priority": 4,
+            "reason": "Digital certificate design",
+            "min_amount_paise": 0,
+        }
+    )
+    updated_tasks = [
+        {
+            "title": t["title"],
+            "owner_role": t["owner_role"],
+            "due_date": t["due_date"],
+            "completed": t["completed"],
+        }
+        for t in v2["tasks"]
+    ]
+    updated_tasks.append(
+        {
+            "title": "Design e-certificates",
+            "owner_role": "Media lead",
+            "due_date": "2027-02-10",
+            "completed": False,
+        }
+    )
+    assert (
+        client.put(
+            f"/api/plans/{v2_id}",
+            json={
+                "summary": v2["summary"],
+                "budget_paise": v2["budget_paise"],
+                "expenses": updated_expenses,
+                "tasks": updated_tasks,
+            },
+        ).status_code
+        == 200
+    )
+
+    cmp_resp = client.get(f"/api/plans/{v1_id}/compare/{v2_id}")
+    assert cmp_resp.status_code == 200
+    cmp_data = cmp_resp.json()
+    assert cmp_data["budget_delta_paise"] == -800_000
+    assert cmp_data["total_delta_paise"] == -800_000
+
+    by_exp = {d["name"]: d for d in cmp_data["expense_diffs"]}
+    assert by_exp["Venue"]["status"] == "unchanged"
+    assert by_exp["Refreshments"]["status"] == "changed"
+    assert by_exp["Refreshments"]["delta_paise"] == -350_000
+    assert by_exp["Promotion"]["status"] == "removed"
+    assert by_exp["Certificates"]["status"] == "added"
+
+    by_task = {d["title"]: d for d in cmp_data["task_diffs"]}
+    assert by_task["Design e-certificates"]["status"] == "added"
+
+    # Cross-event comparison rejected with 422
+    other_ev = client.post(
+        "/api/events",
+        json={
+            "title": "Other Event",
+            "event_date": "2027-05-01",
+            "attendance": 50,
+            "budget_paise": 500_000,
+            "requirements": "",
+        },
+    ).json()
+    other_plan = client.post(
+        f"/api/events/{other_ev['id']}/plans",
+        json={"mode": "manual", "summary": "Other", "expenses": [], "tasks": []},
+    ).json()
+    assert client.get(f"/api/plans/{v1_id}/compare/{other_plan['id']}").status_code == 422
+
