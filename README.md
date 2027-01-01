@@ -2,6 +2,8 @@
 
 Single-instance demonstration web application for organizations to set budgets, track spending, optionally allocate funds to people, and plan and review events. Budgets range from ₹5,000 to ₹1 crore. The original CampusOps event planning workflow remains available.
 
+For the complete system design, current-versus-planned feature map, and staged Codex/Antigravity handoff, see [FundLedger architecture and build plan](docs/FUNDLEDGER_ARCHITECTURE_AND_BUILD_PLAN.md).
+
 > **Demo status:** The app runs locally. No public deployment or real organization authentication is configured. All sample events and reviewer roles are fictional.
 
 ## Spending workspace
