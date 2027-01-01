@@ -2,12 +2,13 @@
 
 Single-instance demonstration web application for organizations to set budgets, track spending, optionally allocate funds to people, and plan and review events. Budgets range from ₹5,000 to ₹1 crore. The original CampusOps event planning workflow remains available.
 
-> **Round 2 Start Log:** Repository initialized and product implementation started on **29 December 2026 at ~22:20 IST** (within the published CodePulse 48 Round 2 window: 29 December 2026 10:00 IST – 1 January 2027 10:00 IST).  
-> **Important Notice:** Verify fit against your official CodePulse 48 problem statement and Round 1 qualification notice before submitting. All demo roles and example events are fictional and carry no real institutional authority.
+> **Demo status:** The app runs locally. No public deployment or real organization authentication is configured. All sample events and reviewer roles are fictional.
 
 ## Spending workspace
 
 Open an event and select **Spending** to record expenses and view category totals. Adding people is optional; the budget owner can assign each person a spending limit, and the workspace shows their recorded spending against it. The owner can edit allocations and expenses. Amounts are stored in integer paise, and the dashboard computes spent and remaining amounts from recorded expenses. This is a demonstration workflow with fictional data and demo roles, not an authenticated finance system.
+
+To try it, create a budget workspace, optionally add people and allocations, then record expenses. You can also open an example event to explore plan generation, budget revision, and faculty review. AI suggestions require an optional server-side API key; the spending workflow works without one.
 
 ## Architecture
 
@@ -15,8 +16,8 @@ One FastAPI process serves both `/api/*` JSON routes and the built React/Vite SP
 
 ```mermaid
 flowchart TD
-  O[Student organizer - Demo Role] --> UI[React + Vite SPA]
-  F[Faculty reviewer - Demo Role] --> UI
+  O[Budget owner - Demo Role] --> UI[React + Vite SPA]
+  F[Reviewer - Demo Role] --> UI
   UI --> API[FastAPI JSON API]
   API --> ES[Event routes & service]
   API --> PS[Planning & revision service]
@@ -40,19 +41,20 @@ flowchart TD
 ## Repository Structure
 
 ```text
-campusops/
+fundledger/
   backend/
     app/
       main.py              # FastAPI app, error handlers, /api/health, SPA static serving
       config.py            # Environment config (.env supported)
       database.py          # SQLite engine (foreign_keys=ON, WAL mode)
-      models.py            # Event, PlanVersion, Expense, Task, Review
+      models.py            # Event, PlanVersion, Expense, Task, Review, BudgetMember, SpendingEntry
       schemas.py           # Pydantic v2 request/response + AI validation schemas
       demo_data.py         # Idempotent fictional Campus Innovation Day loader
       routes/
         events.py          # GET/POST/PUT/DELETE /api/events, /load-demo, /load-showcase, /insights
         plans.py           # POST /api/events/{id}/plans, GET/PUT /api/plans/{id}, POST /revisions, PATCH /tasks/{task_id}, GET /compare/{other_id}
         reviews.py         # GET/POST /api/plans/{id}/reviews
+        spending.py        # Ledger, person allocation, and spending endpoints
       services/
         budgeting.py       # Integer paise totals, warnings, deterministic revision
         planning.py        # Transactional versioning & draft orchestration
@@ -60,12 +62,12 @@ campusops/
         ai_provider.py     # Optional Gemini/OpenAI structured output adapter
     tests/
       conftest.py
-      test_campusops.py    # 15 pytest tests covering backend acceptance criteria
+      test_campusops.py    # 16 pytest tests covering backend acceptance criteria
   frontend/
     src/
       api/client.js        # fetch wrapper + exact rupee↔paise parsing/formatting + CSV export
       components/          # Layout (floating dock + theme + role), CommandPalette (Ctrl+K), ToastProvider, RadialBudgetRing, BudgetBar, EventQuickPeek, PlanInspector, ConfirmModal, StatusBadge, Notice
-      pages/               # EventsPage, InsightsPage, EventEditorPage, PlanPage, RevisionPage, ReviewPage, ApprovedPage, ComparePage
+      pages/               # Budget list/editor, SpendingPage, insights, plans, revisions, and reviews
       styles/app.css       # Cinema Dark & Studio Daylight color-graded Spatial UI + responsive + print memo styles
   Dockerfile               # Multi-stage single-service production build
   render.yaml              # Render deployment blueprint with persistent SQLite disk
@@ -145,6 +147,7 @@ Latest verified run: **16 passed, 1 Starlette deprecation warning** covering:
 - Spawning a new draft on event detail updates
 - Recoverable AI adapter handling for missing credentials, timeout, malformed JSON, and valid mocked response
 - Idempotent 3-event showcase seed (`POST /api/events/load-showcase`) & portfolio analytics (`GET /api/events/insights`)
+- Person allocations, expense limits, ledger totals, and spending edits
 
 ## Deployment Blueprint
 
@@ -159,15 +162,15 @@ Latest verified run: **16 passed, 1 Starlette deprecation warning** covering:
 
 *Note: No public live URL has been provisioned yet pending hosting account selection.*
 
-## Three Planned Improvements for Round 3
+## Roadmap
 
-1. **Side-by-side arbitrary version history diff:** Compare any two versions (`v1` vs `v3`, not just the immediate revision result), highlighting added, removed, and modified expenses and tasks.
-2. **Task dependency & milestone timeline:** Add optional `depends_on` relationships and pre-event readiness alerts when a blocking task is due after a dependent task.
-3. **Richer revision explanations & exportable approval memo:** Generate print/PDF-ready budget approval memos with exact item-by-item cut rationales, scope trade-off checklists, and full audit timestamps.
+1. Add real accounts and permissions for budget owners and members.
+2. Add receipt uploads and an audit trail for spending changes.
+3. Add exports and clearer comparisons between budget revisions.
 
 ## Disclosures
 
-- **AI coding & planning assistant:** Google Antigravity (Gemini) was used to draft the pre-event architecture specification and implement backend/frontend code and tests during the Round 2 window.
+- **AI coding & planning assistants:** Google Antigravity (Gemini) helped plan and implement the initial app. OpenAI Codex helped add and verify the spending workspace and update this repository.
 - **Open-source frameworks & libraries:** FastAPI, Uvicorn, SQLAlchemy, Pydantic, httpx, python-dotenv, pytest, React, React Router, Vite, and Google Fonts (`Instrument Sans`).
-- **Pre-existing inputs:** Pre-event planning documents (`CampusOps-Antigravity-handoff.md`, `CampusOps-blueprint.md`, and `campusops-architecture-spec.md`) were prepared strictly as planning material before Round 2. No product code existed prior to Round 2.
+- **Project history:** The initial CampusOps event-planning prototype was built for CodePulse 48. FundLedger extends it into a broader organization budget workspace.
 - **Demo data & roles:** All example event records (`Campus Innovation Day`) and role views (`Student organizer` / `Faculty reviewer`) are fictional demonstration data.
