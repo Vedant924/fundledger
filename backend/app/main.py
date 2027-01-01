@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.database import check_db_ready, configure_database, init_db
-from app.routes import events, plans, reviews
+from app.routes import events, plans, reviews, spending
 
 
 def create_app(
@@ -84,6 +84,7 @@ def create_app(
     application.include_router(events.router, prefix="/api")
     application.include_router(plans.router, prefix="/api")
     application.include_router(reviews.router, prefix="/api")
+    application.include_router(spending.router, prefix="/api")
 
     # Serve compiled React assets and SPA fallback when frontend/dist exists.
     assets_dir = dist_dir / "assets"

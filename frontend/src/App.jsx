@@ -12,6 +12,7 @@ import ReviewPage from './pages/ReviewPage';
 import ApprovedPage from './pages/ApprovedPage';
 import ComparePage from './pages/ComparePage';
 import InsightsPage from './pages/InsightsPage';
+import SpendingPage from './pages/SpendingPage';
 
 const ROLE_KEY = 'campusops_demo_role';
 const THEME_KEY = 'campusops_theme';
@@ -24,7 +25,7 @@ export default function App() {
   });
   const [theme, setTheme] = useState(() => {
     const saved = window.localStorage.getItem(THEME_KEY);
-    return saved === 'studio' ? 'studio' : 'cinema';
+    return saved === 'cinema' ? 'cinema' : 'studio';
   });
   const [pendingCount, setPendingCount] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -91,6 +92,7 @@ export default function App() {
           <Route path="/events/new" element={<EventEditorPage />} />
           <Route path="/events/:id/edit" element={<EventEditorPage />} />
           <Route path="/events/:id/compare" element={<ComparePage />} />
+          <Route path="/events/:id/spending" element={<SpendingPage />} />
           <Route path="/events/:id" element={<PlanPage role={role} />} />
           <Route path="/plans/:id/revise" element={<RevisionPage />} />
           <Route

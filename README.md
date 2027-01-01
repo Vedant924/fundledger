@@ -1,9 +1,13 @@
-# CampusOps AI
+# FundLedger (formerly CampusOps AI)
 
-Single-instance demonstration web application that helps a student club organizer turn an event request into an exact budget and task plan, revise it deterministically after a funding cut, and record a version-specific faculty review decision.
+Single-instance demonstration web application for organizations to set budgets, track spending, optionally allocate funds to people, and plan and review events. Budgets range from ₹5,000 to ₹1 crore. The original CampusOps event planning workflow remains available.
 
 > **Round 2 Start Log:** Repository initialized and product implementation started on **29 December 2026 at ~22:20 IST** (within the published CodePulse 48 Round 2 window: 29 December 2026 10:00 IST – 1 January 2027 10:00 IST).  
 > **Important Notice:** Verify fit against your official CodePulse 48 problem statement and Round 1 qualification notice before submitting. All demo roles and example events are fictional and carry no real institutional authority.
+
+## Spending workspace
+
+Open an event and select **Spending** to record expenses and view category totals. Adding people is optional; the budget owner can assign each person a spending limit, and the workspace shows their recorded spending against it. The owner can edit allocations and expenses. Amounts are stored in integer paise, and the dashboard computes spent and remaining amounts from recorded expenses. This is a demonstration workflow with fictional data and demo roles, not an authenticated finance system.
 
 ## Architecture
 
@@ -127,7 +131,7 @@ Open `http://localhost:5173`.
 .\.venv\Scripts\python.exe -m pytest backend\tests -v
 ```
 
-Latest verified run: **15 passed, 1 Starlette deprecation warning** in ~1.63s covering:
+Latest verified run: **16 passed, 1 Starlette deprecation warning** covering:
 - Health readiness check
 - Event creation, deletion (`DELETE /api/events/{id}`), & rejection of zero attendance, negative money, empty title, malformed date
 - Manual plan persistence with exact integer paise across simulated app restart

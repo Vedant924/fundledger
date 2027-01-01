@@ -32,8 +32,8 @@ class ErrorResponse(BaseModel):
 class EventBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     event_date: date
-    attendance: int = Field(..., gt=0, le=100000)
-    budget_paise: int = Field(..., ge=0)
+    attendance: int = Field(default=1, gt=0, le=100000)
+    budget_paise: int = Field(..., ge=500_000, le=1_000_000_000)
     requirements: str = Field(default="", max_length=4000)
 
     @field_validator("title", "requirements", mode="before")

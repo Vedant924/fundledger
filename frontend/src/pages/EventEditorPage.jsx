@@ -21,7 +21,7 @@ export default function EventEditorPage() {
   const [form, setForm] = useState({
     title: '',
     event_date: defaultFutureDate(),
-    attendance: '100',
+    attendance: '1',
     budget_rupees: '20000',
     requirements: '',
   });
@@ -43,7 +43,7 @@ export default function EventEditorPage() {
         setForm({
           title: ev.title,
           event_date: ev.event_date,
-          attendance: String(ev.attendance),
+          attendance: '1',
           budget_rupees: paiseToRupeeInput(ev.budget_paise),
           requirements: ev.requirements || '',
         });
@@ -74,14 +74,11 @@ export default function EventEditorPage() {
     if (!form.event_date || !/^\d{4}-\d{2}-\d{2}$/.test(form.event_date)) {
       errors.event_date = 'Choose a valid event date (YYYY-MM-DD).';
     }
-    const att = Number(form.attendance);
-    if (!Number.isInteger(att) || att <= 0) {
-      errors.attendance = 'Attendance must be a whole number greater than 0.';
-    }
+    const att = 1;
     const paise = parseRupeesToPaise(form.budget_rupees);
-    if (paise === null || paise < 0) {
+    if (paise === null || paise < 500000 || paise > 1000000000) {
       errors.budget_rupees =
-        'Enter a valid non-negative rupee amount (up to 2 decimal places).';
+        'Enter a budget from ₹5,000 to ₹1,00,00,000.';
     }
     return { errors, att, paise };
   }
@@ -107,7 +104,7 @@ export default function EventEditorPage() {
       const saved = isEditing
         ? await api.updateEvent(id, payload)
         : await api.createEvent(payload);
-      navigate(`/events/${saved.id}`);
+      navigate(`/events/${saved.id}/spending`);
     } catch (err) {
       setServerError(err.message || 'Could not save event.');
       if (err.details?.length) {
@@ -126,24 +123,24 @@ export default function EventEditorPage() {
   return (
     <div>
       <Link to={isEditing ? `/events/${id}` : '/'} className="breadcrumb">
-        {isEditing ? 'Back to event plan' : 'Back to events'}
+        {isEditing ? 'Back to budget' : 'Back to budgets'}
       </Link>
 
       <div className="page-head">
         <div>
           <h1 className="page-title">
-            {isEditing ? 'Edit event details' : 'Create event'}
+            {isEditing ? 'Edit budget workspace' : 'Create budget workspace'}
           </h1>
           <p className="page-subtitle">
-            Enter event constraints once. Budgets are entered in rupees and
-            stored as exact integer paise on the server.
+            Set up a budget for a club, team, business, or organization. You can
+            add people and track actual spending after creating it.
           </p>
         </div>
       </div>
 
       {isEditing && hasExistingPlan && (
         <Notice tone="info" title="Version safety">
-          Changing the date, attendance, budget, or requirements on an event
+          Changing the date, budget, or requirements on a workspace
           with an existing plan creates a new editable draft while preserving
           all earlier versions.
         </Notice>
@@ -161,13 +158,13 @@ export default function EventEditorPage() {
         <form className="panel" onSubmit={handleSubmit} noValidate>
           <div className="form-grid">
             <div className="field field-full">
-              <label htmlFor="title">Event title</label>
+              <label htmlFor="title">Budget name</label>
               <input
                 id="title"
                 className={`input${fieldErrors.title ? ' input-error' : ''}`}
                 value={form.title}
                 onChange={(e) => updateField('title', e.target.value)}
-                placeholder="e.g. Campus Innovation Day"
+                placeholder="e.g. Marketing team or Community project"
                 required
               />
               {fieldErrors.title && (
@@ -176,7 +173,7 @@ export default function EventEditorPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="event_date">Event date</label>
+              <label htmlFor="event_date">Review date</label>
               <input
                 id="event_date"
                 type="date"
@@ -186,27 +183,10 @@ export default function EventEditorPage() {
                 required
               />
               <span className="field-hint">
-                All preparation tasks must be due on or before this date.
+                Optional planning tasks are due by this date.
               </span>
               {fieldErrors.event_date && (
                 <span className="field-error">{fieldErrors.event_date}</span>
-              )}
-            </div>
-
-            <div className="field">
-              <label htmlFor="attendance">Expected attendance</label>
-              <input
-                id="attendance"
-                type="number"
-                min="1"
-                step="1"
-                className={`input num${fieldErrors.attendance ? ' input-error' : ''}`}
-                value={form.attendance}
-                onChange={(e) => updateField('attendance', e.target.value)}
-                required
-              />
-              {fieldErrors.attendance && (
-                <span className="field-error">{fieldErrors.attendance}</span>
               )}
             </div>
 
@@ -223,7 +203,7 @@ export default function EventEditorPage() {
                 required
               />
               <span className="field-hint">
-                Example: 20000 for ₹20,000. Stored exactly in paise.
+                Choose from ₹5,000 to ₹1 crore. You can track expenses against it.
               </span>
               {fieldErrors.budget_rupees && (
                 <span className="field-error">{fieldErrors.budget_rupees}</span>
@@ -231,13 +211,13 @@ export default function EventEditorPage() {
             </div>
 
             <div className="field field-full">
-              <label htmlFor="requirements">Essential requirements</label>
+              <label htmlFor="requirements">Budget notes</label>
               <textarea
                 id="requirements"
                 className="textarea"
                 value={form.requirements}
                 onChange={(e) => updateField('requirements', e.target.value)}
-                placeholder="Describe must-have items that must stay protected during funding cuts (e.g., auditorium venue and projector)."
+                placeholder="What is this budget for? Add any essential costs or constraints."
               />
             </div>
           </div>
@@ -247,8 +227,8 @@ export default function EventEditorPage() {
               {saving
                 ? 'Saving...'
                 : isEditing
-                  ? 'Save event changes'
-                  : 'Create event'}
+                  ? 'Save budget changes'
+                  : 'Create budget'}
             </button>
             <Link
               to={isEditing ? `/events/${id}` : '/'}

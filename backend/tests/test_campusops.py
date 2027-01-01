@@ -74,7 +74,7 @@ def test_manual_plan_exact_paise_persists_across_restart(temp_db_path: Path) -> 
                 "title": "Precision Budget Check",
                 "event_date": "2027-03-10",
                 "attendance": 40,
-                "budget_paise": 100_000,  # ₹1,000.00
+                "budget_paise": 500_000,  # ₹5,000.00 minimum workspace budget
                 "requirements": "Sound system essential.",
             },
         ).json()
@@ -87,15 +87,15 @@ def test_manual_plan_exact_paise_persists_across_restart(temp_db_path: Path) -> 
                 "expenses": [
                     {
                         "name": "Sound",
-                        "amount_paise": 33_333,
+                        "amount_paise": 166_666,
                         "essential": True,
                         "priority": 1,
                         "reason": "Exact paise check",
-                        "min_amount_paise": 33_333,
+                        "min_amount_paise": 166_666,
                     },
                     {
                         "name": "Snacks",
-                        "amount_paise": 33_333,
+                        "amount_paise": 166_666,
                         "essential": False,
                         "priority": 3,
                         "reason": "Exact paise check",
@@ -103,7 +103,7 @@ def test_manual_plan_exact_paise_persists_across_restart(temp_db_path: Path) -> 
                     },
                     {
                         "name": "Prints",
-                        "amount_paise": 33_334,
+                        "amount_paise": 166_668,
                         "essential": False,
                         "priority": 4,
                         "reason": "Exact paise check",
@@ -121,7 +121,7 @@ def test_manual_plan_exact_paise_persists_across_restart(temp_db_path: Path) -> 
         )
         assert plan_resp.status_code == 201
         plan = plan_resp.json()
-        assert plan["total_paise"] == 100_000
+        assert plan["total_paise"] == 500_000
         assert plan["remaining_paise"] == 0
         assert plan["feasible"] is True
         plan_id = plan["id"]
@@ -132,7 +132,7 @@ def test_manual_plan_exact_paise_persists_across_restart(temp_db_path: Path) -> 
         loaded = c2.get(f"/api/plans/{plan_id}")
         assert loaded.status_code == 200
         body = loaded.json()
-        assert body["total_paise"] == 100_000
+        assert body["total_paise"] == 500_000
         assert body["remaining_paise"] == 0
         assert len(body["expenses"]) == 3
         assert len(body["tasks"]) == 1
@@ -373,7 +373,7 @@ def test_cannot_submit_infeasible_draft(client: TestClient) -> None:
             "title": "Overbudget Event",
             "event_date": "2027-04-01",
             "attendance": 30,
-            "budget_paise": 100_000,
+            "budget_paise": 500_000,
             "requirements": "Room",
         },
     ).json()
@@ -383,7 +383,7 @@ def test_cannot_submit_infeasible_draft(client: TestClient) -> None:
             "mode": "manual",
             "summary": "Over budget",
             "expenses": [
-                {"name": "Room", "amount_paise": 150_000, "essential": True, "priority": 1}
+                {"name": "Room", "amount_paise": 600_000, "essential": True, "priority": 1}
             ],
             "tasks": [],
         },
@@ -683,5 +683,43 @@ def test_showcase_seed_idempotent_and_insights_analytics(client: TestClient) -> 
     assert ins["tasks_total"] == 12
     assert ins["tasks_completed"] == 4
     assert ins["task_completion_pct"] == 33
+
+
+def test_optional_people_allocations_and_actual_spending(client: TestClient) -> None:
+    event = client.post('/api/events', json={
+        'title': 'Community team', 'event_date': '2027-06-01',
+        'budget_paise': 1_000_000, 'requirements': 'Shared operating budget',
+    })
+    assert event.status_code == 201
+    event_id = event.json()['id']
+    assert client.get(f'/api/events/{event_id}/ledger').json()['members'] == []
+
+    person = client.post(f'/api/events/{event_id}/members', json={'name': 'Asha', 'allocation_paise': 300_000})
+    assert person.status_code == 201
+    person_id = person.json()['id']
+    spend = client.post(f'/api/events/{event_id}/spending', json={
+        'description': 'Train tickets', 'category': 'Travel',
+        'amount_paise': 125_000, 'spent_on': '2027-05-01', 'member_id': person_id,
+    })
+    assert spend.status_code == 201
+    ledger = client.get(f'/api/events/{event_id}/ledger').json()
+    assert ledger['spent_paise'] == 125_000
+    assert ledger['remaining_paise'] == 875_000
+    assert ledger['members'][0]['remaining_paise'] == 175_000
+    assert ledger['by_category'] == [{'name': 'Travel', 'amount_paise': 125_000}]
+
+    assert client.post(f'/api/events/{event_id}/spending', json={
+        'description': 'Too much', 'category': 'Travel', 'amount_paise': 200_000,
+        'spent_on': '2027-05-02', 'member_id': person_id,
+    }).status_code == 422
+    assert client.put(f'/api/events/{event_id}/members/{person_id}', json={
+        'name': 'Asha', 'allocation_paise': 100_000,
+    }).status_code == 422
+    changed = client.put(f'/api/events/{event_id}/spending/{spend.json()["id"]}', json={
+        'description': 'Train tickets updated', 'category': 'Travel',
+        'amount_paise': 100_000, 'spent_on': '2027-05-01', 'member_id': person_id,
+    })
+    assert changed.status_code == 200
+    assert client.get(f'/api/events/{event_id}/ledger').json()['spent_paise'] == 100_000
 
 

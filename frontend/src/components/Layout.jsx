@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 export default function Layout({
   role,
   onRoleChange,
-  theme = 'cinema',
+  theme = 'studio',
   onToggleTheme,
   pendingCount = 0,
   onOpenPalette,
@@ -21,14 +21,14 @@ export default function Layout({
               <span className="brand-mark" aria-hidden="true">
                 C
               </span>
-              CampusOps
+              FundLedger
             </Link>
             <nav className="header-nav" aria-label="Main navigation">
               <Link
                 to="/"
                 className={`nav-link${isEventsHome ? ' active' : ''}`}
               >
-                Events
+                Budgets
                 {pendingCount > 0 && (
                   <span
                     className="nav-count num"
@@ -39,16 +39,10 @@ export default function Layout({
                 )}
               </Link>
               <Link
-                to="/insights"
-                className={`nav-link${location.pathname === '/insights' ? ' active' : ''}`}
-              >
-                Insights
-              </Link>
-              <Link
                 to="/events/new"
                 className={`nav-link${location.pathname === '/events/new' ? ' active' : ''}`}
               >
-                New event
+                New budget
               </Link>
             </nav>
           </div>
@@ -67,10 +61,10 @@ export default function Layout({
               type="button"
               className="theme-btn"
               onClick={onToggleTheme}
-              aria-label={`Switch to ${theme === 'cinema' ? 'Daylight Studio' : 'Cinema Dark'} color grade`}
+              aria-label={`Switch to ${theme === 'cinema' ? 'Cream Neumorphic' : 'Cinema Dark'} theme`}
             >
               <span aria-hidden="true">{theme === 'cinema' ? '☀' : '◐'}</span>
-              {theme === 'cinema' ? 'Studio' : 'Cinema'}
+              {theme === 'cinema' ? 'Cream' : 'Cinema'}
             </button>
 
             <div
@@ -88,7 +82,7 @@ export default function Layout({
                 onClick={() => onRoleChange('organizer')}
                 aria-pressed={role === 'organizer'}
               >
-                Organizer
+                Owner
               </button>
               <button
                 type="button"
@@ -96,7 +90,7 @@ export default function Layout({
                 onClick={() => onRoleChange('faculty')}
                 aria-pressed={role === 'faculty'}
               >
-                Faculty
+                Reviewer
               </button>
             </div>
           </div>
@@ -111,7 +105,7 @@ export default function Layout({
         <span>
           Active role:{' '}
           <strong>
-            {role === 'faculty' ? 'Faculty reviewer' : 'Student organizer'}
+            {role === 'faculty' ? 'Reviewer' : 'Budget owner'}
           </strong>
         </span>
       </div>

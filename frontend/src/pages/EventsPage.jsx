@@ -60,8 +60,8 @@ export default function EventsPage({ role, onEventsChanged }) {
     try {
       const demo = await api.loadDemo();
       if (onEventsChanged) onEventsChanged();
-      pushToast('Opened Campus Innovation Day demo', 'success');
-      navigate(`/events/${demo.id}`);
+      pushToast('Opened sample budget', 'success');
+      navigate(`/events/${demo.id}/spending`);
     } catch (err) {
       setError(err.message || 'Could not load the example event.');
     } finally {
@@ -109,11 +109,7 @@ export default function EventsPage({ role, onEventsChanged }) {
   const counts = useMemo(() => {
     const pending = events.filter((e) => e.latest_status === 'pending').length;
     const approved = events.filter((e) => e.latest_status === 'approved').length;
-    const totalBudget = events.reduce(
-      (sum, e) =>
-        sum + (e.latest_budget_paise != null ? e.latest_budget_paise : e.budget_paise),
-      0
-    );
+    const totalBudget = events.reduce((sum, e) => sum + e.budget_paise, 0);
     return { total: events.length, pending, approved, totalBudget };
   }, [events]);
 
@@ -139,20 +135,19 @@ export default function EventsPage({ role, onEventsChanged }) {
           <div>
             <div className="hero-kicker">
               <span className="kicker-dot" aria-hidden="true" />
-              Exact integer-paise budgeting engine
+              Budgets and spending, together
             </div>
             <h1 className="hero-title" style={{ marginTop: 14 }}>
-              Event budgets, built to survive cuts.
+              Every rupee, in its place.
             </h1>
             <p className="hero-sub" style={{ marginTop: 12 }}>
-              Model student club events, simulate funding cuts in real time with
-              protected essentials, compare any two versions side by side, and
-              record faculty approvals with zero silent edits.
+              Create a budget for any team or organization. Assign funds to people
+              when you need to, record spending, and see where the money goes.
             </p>
           </div>
           <div className="action-row">
             <Link to="/events/new" className="btn btn-primary">
-              Create event
+              Create budget
             </Link>
             <button
               type="button"
@@ -160,41 +155,23 @@ export default function EventsPage({ role, onEventsChanged }) {
               onClick={handleLoadDemo}
               disabled={loadingDemo}
             >
-              {loadingDemo ? 'Loading...' : '₹20k → ₹12k demo'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-amber"
-              onClick={handleLoadShowcase}
-              disabled={loadingDemo}
-            >
-              Load 3-event showcase
+              {loadingDemo ? 'Loading...' : 'Open sample budget'}
             </button>
           </div>
         </div>
 
         <div className="hero-metrics">
           <div className="metric-tile blue">
-            <span className="metric-label">Active events</span>
+            <span className="metric-label">Budgets</span>
             <span className="metric-value num">{counts.total}</span>
-            <span className="small muted">Tracked in SQLite</span>
-          </div>
-          <div className="metric-tile amber">
-            <span className="metric-label">Awaiting review</span>
-            <span className="metric-value num">{counts.pending}</span>
-            <span className="small muted">Frozen for faculty</span>
-          </div>
-          <div className="metric-tile green">
-            <span className="metric-label">Approved plans</span>
-            <span className="metric-value num">{counts.approved}</span>
-            <span className="small muted">Locked snapshots</span>
+            <span className="small muted">Active workspaces</span>
           </div>
           <div className="metric-tile pink">
-            <span className="metric-label">Total planned</span>
+            <span className="metric-label">Total budgeted</span>
             <span className="metric-value num">
               {formatINR(counts.totalBudget)}
             </span>
-            <span className="small muted">Across latest drafts</span>
+            <span className="small muted">Across all workspaces</span>
           </div>
         </div>
       </section>
@@ -217,36 +194,22 @@ export default function EventsPage({ role, onEventsChanged }) {
           <input
             type="search"
             className="search-input"
-            aria-label="Search events"
-            placeholder="Search events or requirements..."
+            aria-label="Search budgets"
+            placeholder="Search budgets or notes..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <div className="pill-filters" role="group" aria-label="Filter by status">
-            {STATUS_FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                className={`filter-pill${statusFilter === f.key ? ' active' : ''}`}
-                onClick={() => setStatusFilter(f.key)}
-                aria-pressed={statusFilter === f.key}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
         </div>
       )}
 
       {loading ? (
-        <div className="panel muted">Loading events...</div>
+        <div className="panel muted">Loading budgets...</div>
       ) : events.length === 0 ? (
         <div className="empty-state">
-          <h2>No events on the board yet</h2>
+          <h2>No budgets yet</h2>
           <p>
-            Create your first campus event or launch the fictional{' '}
-            <strong>Campus Innovation Day</strong> walkthrough (₹20,000 ready to
-            simulate and revise down to ₹12,000).
+            Create a budget for your team, group, or organization. You can add
+            people later or track spending on your own. A sample budget is also available.
           </p>
           <div className="action-row" style={{ justifyContent: 'center' }}>
             <button
@@ -258,13 +221,13 @@ export default function EventsPage({ role, onEventsChanged }) {
               {loadingDemo ? 'Loading example...' : 'Load example'}
             </button>
             <Link to="/events/new" className="btn btn-primary">
-              Create event
+              Create budget
             </Link>
           </div>
         </div>
       ) : filteredEvents.length === 0 ? (
         <div className="empty-state">
-          <h2>No matching events</h2>
+          <h2>No matching budgets</h2>
           <p>Clear your search query or switch the status filter pill.</p>
           <button
             type="button"
@@ -280,20 +243,9 @@ export default function EventsPage({ role, onEventsChanged }) {
       ) : (
         <div className="event-grid">
           {filteredEvents.map((ev) => {
-            const targetPath =
-              role === 'faculty' &&
-              ev.latest_plan_id &&
-              ev.latest_status === 'pending'
-                ? `/plans/${ev.latest_plan_id}/review`
-                : `/events/${ev.id}`;
-            const actionLabel =
-              role === 'faculty' && ev.latest_status === 'pending'
-                ? 'Review now'
-                : 'Open cockpit';
-            const displayBudget =
-              ev.latest_budget_paise != null
-                ? ev.latest_budget_paise
-                : ev.budget_paise;
+            const targetPath = `/events/${ev.id}/spending`;
+            const actionLabel = 'Open budget';
+            const displayBudget = ev.budget_paise;
             const statusKey = ev.latest_status || 'draft';
 
             return (
@@ -305,15 +257,7 @@ export default function EventsPage({ role, onEventsChanged }) {
                 <div className="event-card-head">
                   <div>
                     <h2 className="event-card-title">{ev.title}</h2>
-                    {ev.latest_version_number ? (
-                      <div className="small muted mono">
-                        v{ev.latest_version_number}
-                      </div>
-                    ) : (
-                      <div className="small muted">Draft not started</div>
-                    )}
                   </div>
-                  <StatusBadge status={ev.latest_status} />
                 </div>
 
                 {ev.requirements && (
@@ -324,14 +268,10 @@ export default function EventsPage({ role, onEventsChanged }) {
 
                 <div className="event-meta">
                   <div>
-                    <span className="meta-label">Date</span>
+                    <span className="meta-label">Review date</span>
                     <span className="meta-value">
                       {formatDate(ev.event_date)}
                     </span>
-                  </div>
-                  <div>
-                    <span className="meta-label">Attendance</span>
-                    <span className="meta-value num">{ev.attendance}</span>
                   </div>
                   <div>
                     <span className="meta-label">Budget</span>
@@ -345,13 +285,6 @@ export default function EventsPage({ role, onEventsChanged }) {
                   <Link to={targetPath} className="btn btn-primary btn-sm">
                     {actionLabel}
                   </Link>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setPeekEventId(ev.id)}
-                  >
-                    Quick peek
-                  </button>
                   <Link
                     to={`/events/${ev.id}/edit`}
                     className="btn btn-ghost btn-sm"

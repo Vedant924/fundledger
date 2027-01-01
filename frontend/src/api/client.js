@@ -2,7 +2,7 @@ const API_BASE = '/api';
 
 export class ApiError extends Error {
   constructor(status, payload) {
-    super(payload?.message || `Request failed with status ${status}`);
+    super(payload?.message || payload?.detail || `Request failed with status ${status}`);
     this.status = status;
     this.payload = payload || {};
     this.details = Array.isArray(payload?.details) ? payload.details : [];
@@ -46,6 +46,11 @@ export const api = {
   loadDemo: () => request('/events/load-demo', { method: 'POST' }),
   loadShowcase: () => request('/events/load-showcase', { method: 'POST' }),
   getInsights: () => request('/events/insights'),
+  getLedger: (id) => request(`/events/${id}/ledger`),
+  addMember: (id, body) => request(`/events/${id}/members`, { method: 'POST', body: JSON.stringify(body) }),
+  updateMember: (id, memberId, body) => request(`/events/${id}/members/${memberId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  addSpending: (id, body) => request(`/events/${id}/spending`, { method: 'POST', body: JSON.stringify(body) }),
+  updateSpending: (id, entryId, body) => request(`/events/${id}/spending/${entryId}`, { method: 'PUT', body: JSON.stringify(body) }),
   createPlan: (eventId, body) =>
     request(`/events/${eventId}/plans`, {
       method: 'POST',

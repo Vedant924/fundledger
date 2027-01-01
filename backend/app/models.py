@@ -45,6 +45,12 @@ class Event(Base):
         cascade="all, delete-orphan",
         order_by="PlanVersion.version_number.asc()",
     )
+    members: Mapped[list["BudgetMember"]] = relationship(
+        back_populates="event", cascade="all, delete-orphan"
+    )
+    spending: Mapped[list["SpendingEntry"]] = relationship(
+        back_populates="event", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         CheckConstraint("attendance > 0", name="ck_event_attendance_positive"),
@@ -170,3 +176,31 @@ class Review(Base):
             name="ck_review_decision",
         ),
     )
+
+
+class BudgetMember(Base):
+    __tablename__ = "budget_members"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    allocation_paise: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    event: Mapped["Event"] = relationship(back_populates="members")
+    __table_args__ = (CheckConstraint("allocation_paise >= 0", name="ck_member_allocation_nonnegative"),)
+
+
+class SpendingEntry(Base):
+    __tablename__ = "spending_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_id: Mapped[int | None] = mapped_column(ForeignKey("budget_members.id", ondelete="RESTRICT"), nullable=True)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    category: Mapped[str] = mapped_column(String(60), nullable=False, default="Other")
+    amount_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    spent_on: Mapped[date] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    event: Mapped["Event"] = relationship(back_populates="spending")
+    member: Mapped["BudgetMember | None"] = relationship()
+    __table_args__ = (CheckConstraint("amount_paise > 0", name="ck_spending_positive"),)

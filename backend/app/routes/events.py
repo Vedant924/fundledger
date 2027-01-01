@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.demo_data import load_demo_event, load_showcase_events
-from app.models import Event, PlanVersion, utcnow
+from app.models import BudgetMember, Event, PlanVersion, SpendingEntry, utcnow
 from app.schemas import (
     EventCreate,
     EventDetail,
@@ -267,6 +267,14 @@ def update_event(
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
             content={"message": f"Event {event_id} was not found.", "details": []},
+        )
+
+    reserved = sum(m.allocation_paise for m in db.scalars(select(BudgetMember).where(BudgetMember.event_id == event_id)))
+    org_spent = sum(e.amount_paise for e in db.scalars(select(SpendingEntry).where(SpendingEntry.event_id == event_id, SpendingEntry.member_id.is_(None))))
+    if payload.budget_paise < reserved + org_spent:
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content={"message": "Budget cannot be below allocated funds plus organization spending.", "details": [{"field": "budget_paise", "issue": "Reduce allocations or raise the budget."}]},
         )
 
     plan_relevant_change = (
